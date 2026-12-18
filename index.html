@@ -8,9 +8,9 @@
 :root{--biru:#1c4587;--bg:#eef2f8;--garis:#9aa9c4}
 *{box-sizing:border-box}
 body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:#1b2433;min-height:100vh;display:flex;flex-direction:column}
-.header{position:sticky;top:10px;z-index:50;margin:10px 14px 0;padding:14px 20px;text-align:center;background:#fff;border-radius:22px;box-shadow:0 6px 24px rgba(28,69,135,.25)}
-.header h1{margin:0;font-size:clamp(17px,2.6vw,28px);color:var(--biru);letter-spacing:.5px}
-.header p{margin:4px 0 0;font-size:clamp(12px,1.5vw,15px);color:#475569}
+.header{position:sticky;top:10px;z-index:50;margin:10px 14px 0;padding:14px 20px;text-align:center;background:#1c4587;border-radius:22px;box-shadow:0 6px 24px rgba(28,69,135,.25)}
+.header h1{margin:0;font-size:clamp(17px,2.6vw,28px);color:#fff;font-weight:700;letter-spacing:.5px}
+.header p{margin:4px 0 0;font-size:clamp(12px,1.5vw,15px);color:#fff;font-weight:400}
 .tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:16px 14px 10px}
 .tab{border:0;padding:10px 22px;border-radius:999px;background:#fff;color:var(--biru);font-weight:600;font-size:15px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.12)}
 .tab.active{background:var(--biru);color:#fff}
@@ -28,6 +28,9 @@ th,td{border:1px solid var(--garis);padding:7px 10px;white-space:nowrap}
 th{background:var(--biru);color:#fff;position:sticky;top:0;z-index:2;text-align:center}
 tbody tr:nth-child(even){background:#f4f7fc}tbody tr:hover{background:#e3ebf8}
 td.num{text-align:right}
+th.nocol,td.nocol{width:1%;white-space:nowrap;text-align:center;padding:7px 8px}
+tr.jt td,tr.jt:hover td{border:none;background:#fff;font-weight:600;color:#1c4587}
+.bar select{padding:8px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
 .msg{padding:30px;text-align:center;color:#475569}
 .err{color:#b91c1c}
 footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#dfe7f3}
@@ -41,7 +44,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:12px;display:none;z-index:200}
 #printArea{background:#fff;padding:10px;overflow:auto;max-height:calc(100vh - 290px);border-radius:12px}
 #printArea table{width:auto;border-collapse:collapse;table-layout:fixed}
-#printArea td{border:1px solid #cbd5e1;padding:2px 4px;overflow:hidden;white-space:pre-wrap}
+#printArea td{border:none;padding:2px 4px;overflow:hidden;white-space:pre-wrap}
 @media print{
   body *{visibility:hidden}
   #printArea,#printArea *{visibility:visible}
@@ -65,7 +68,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 
 <main>
   <section class="panel active" id="p-monitor">
-    <div class="bar"><input type="search" placeholder="Cari..." data-q="monitor"><span class="spacer"></span><button class="btn sec" data-r="monitor">⟳ Muat ulang</button></div>
+    <div class="bar"><input type="search" placeholder="Cari nama..." data-q="monitor"><select id="fPencairan"><option value="">Semua Tgl Pencairan</option></select><span class="spacer"></span><button class="btn sec" data-r="monitor">⟳ Muat ulang</button></div>
     <div class="wrap"><table id="tb-monitor"></table></div>
   </section>
 
@@ -159,22 +162,52 @@ async function load(name){
   try{ DATA[name]=await api({action:"data",sheet:name}); render(name); }
   catch(e){ t.innerHTML='<tr><td class="msg err">Gagal memuat: '+esc(e.message)+'</td></tr>'; }
 }
-function parseIso(s){ const d=new Date(s); return isNaN(d)?null:d; }
+function parseDt(v){
+  if(v==null||v==="") return null;
+  const s=String(v).trim(); let m;
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m) return new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})(?:[ ,T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?/);
+  if(m){let y=+m[3]; if(y<100) y+=2000; return new Date(y,m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0));}
+  const d=new Date(s); return isNaN(d)?null:d;
+}
+function colIndex(d){ const map={}; d.headers.forEach((h,i)=>{ if(h&&map[norm(h)]===undefined) map[norm(h)]=i; }); return map; }
+
+function fillPencairan(d,map){
+  const sel=$("#fPencairan"), cur=sel.value, pi=map["tglpencairan"];
+  if(pi===undefined) return;
+  const vals=[...new Set(d.rows.map(r=>String(r.d[pi]).trim()).filter(Boolean))];
+  vals.sort((a,b)=>{const x=parseDt(a),y=parseDt(b); return x&&y?x-y:a.localeCompare(b);});
+  sel.innerHTML='<option value="">Semua Tgl Pencairan</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  sel.value=vals.includes(cur)?cur:"";
+}
 
 function render(name){
   const d=DATA[name]; if(!d) return;
-  const map={}; d.headers.forEach((h,i)=>{ if(h&&map[norm(h)]===undefined) map[norm(h)]=i; });
+  const map=colIndex(d);
   const q=(($(`[data-q=${name}]`)||{}).value||"").toLowerCase();
   const idx=COLS[name].map(c=>map[norm(c)]);
   let rows=d.rows;
+  if(name==="monitor"){
+    fillPencairan(d,map);
+    const pv=$("#fPencairan").value, pi=map["tglpencairan"], ni=map["nama"];
+    if(pv&&pi!==undefined) rows=rows.filter(r=>String(r.d[pi]).trim()===pv);
+    if(q) rows=rows.filter(r=>String(ni!==undefined?r.d[ni]:r.d.join(" ")).toLowerCase().includes(q));
+  } else if(q) rows=rows.filter(r=>r.d.join(" ").toLowerCase().includes(q));
   if(name==="payment" && !$("#showOld").checked){
     const ti=map["tglwktbayar"], start=new Date(); start.setDate(1); start.setHours(0,0,0,0);
-    rows=rows.filter(r=>{ if(ti===undefined) return true; const dt=parseIso(r.r[ti]); return !dt || dt>=start; });
+    if(ti!==undefined) rows=rows.filter(r=>{ const dt=parseDt(r.r[ti])||parseDt(r.d[ti]); return !dt || dt>=start; });
   }
-  if(q) rows=rows.filter(r=>r.d.join(" ").toLowerCase().includes(q));
-  let h="<thead><tr>"+COLS[name].map(c=>"<th>"+esc(c)+"</th>").join("")+(name==="daftar"?"<th>Aksi</th>":"")+"</tr></thead><tbody>";
+  const isNo=c=>norm(c)==="no";
+  let h="<thead><tr>"+COLS[name].map(c=>`<th${isNo(c)?' class="nocol"':""}>${esc(c)}</th>`).join("")+(name==="daftar"?"<th>Aksi</th>":"")+"</tr></thead><tbody>";
   rows.forEach(r=>{
-    h+="<tr>"+idx.map((i,k)=>{const v=i===undefined?"":r.d[i];return `<td class="${NUMCOLS.has(norm(COLS[name][k]))?"num":""}">${esc(v)}</td>`;}).join("");
+    const j=name==="daftar"?r.d.findIndex(v=>norm(v).includes("jatuhtempo")):-1;
+    if(j>-1){
+      h+=`<tr class="jt"><td colspan="3">${esc(r.d[j])}</td>`;
+      for(let k=3;k<COLS[name].length;k++){ const i=idx[k]; h+=`<td>${i===undefined||i===j?"":esc(r.d[i])}</td>`; }
+      h+="<td></td></tr>"; return;
+    }
+    h+="<tr>"+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
     if(name==="daftar") h+=`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
     h+="</tr>";
   });
@@ -216,6 +249,7 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>openTab(b.dataset.t))
 document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>b.dataset.r==="print"?loadPrint():load(b.dataset.r));
 document.querySelectorAll("[data-q]").forEach(i=>i.oninput=()=>render(i.dataset.q));
 $("#showOld").onchange=()=>render("payment");
+$("#fPencairan").onchange=()=>render("monitor");
 
 /* ---------- modal ---------- */
 function show(id){$(id).classList.add("show");}
