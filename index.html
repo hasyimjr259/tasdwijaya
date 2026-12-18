@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabungan Berjangka KSP Dwijaya Plered</title>
+<style>
+:root{--biru:#1c4587;--bg:#eef2f8;--garis:#9aa9c4}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:#1b2433;min-height:100vh;display:flex;flex-direction:column}
+.header{position:sticky;top:10px;z-index:50;margin:10px 14px 0;padding:14px 20px;text-align:center;background:#fff;border-radius:22px;box-shadow:0 6px 24px rgba(28,69,135,.25)}
+.header h1{margin:0;font-size:clamp(17px,2.6vw,28px);color:var(--biru);letter-spacing:.5px}
+.header p{margin:4px 0 0;font-size:clamp(12px,1.5vw,15px);color:#475569}
+.tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:16px 14px 10px}
+.tab{border:0;padding:10px 22px;border-radius:999px;background:#fff;color:var(--biru);font-weight:600;font-size:15px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.tab.active{background:var(--biru);color:#fff}
+main{flex:1;width:100%;padding:0 14px 14px}
+.panel{display:none}.panel.active{display:block}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.bar input[type=search]{padding:8px 12px;border:1px solid var(--garis);border-radius:10px;min-width:220px}
+.bar label{font-size:14px}
+.btn{border:0;background:var(--biru);color:#fff;padding:8px 16px;border-radius:10px;cursor:pointer;font-weight:600}
+.btn.sec{background:#64748b}.btn.sm{padding:4px 10px;font-size:13px}
+.spacer{flex:1}
+.wrap{width:100%;overflow:auto;max-height:calc(100vh - 290px);background:#fff;border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--garis);padding:7px 10px;white-space:nowrap}
+th{background:var(--biru);color:#fff;position:sticky;top:0;z-index:2;text-align:center}
+tbody tr:nth-child(even){background:#f4f7fc}tbody tr:hover{background:#e3ebf8}
+td.num{text-align:right}
+.msg{padding:30px;text-align:center;color:#475569}
+.err{color:#b91c1c}
+footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#dfe7f3}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:14px}
+.modal.show{display:flex}
+.box{background:#fff;border-radius:18px;width:100%;max-width:460px;padding:20px;max-height:92vh;overflow:auto}
+.box h3{margin:0 0 12px;color:var(--biru)}
+.box label{display:block;font-size:13px;font-weight:600;margin:10px 0 3px}
+.box input,.box select{width:100%;padding:9px 10px;border:1px solid var(--garis);border-radius:9px;font-size:14px}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:12px;display:none;z-index:200}
+#printArea{background:#fff;padding:10px;overflow:auto;max-height:calc(100vh - 290px);border-radius:12px}
+#printArea table{width:auto;border-collapse:collapse;table-layout:fixed}
+#printArea td{border:1px solid #cbd5e1;padding:2px 4px;overflow:hidden;white-space:pre-wrap}
+@media print{
+  body *{visibility:hidden}
+  #printArea,#printArea *{visibility:visible}
+  #printArea{position:absolute;left:0;top:0;max-height:none;overflow:visible;padding:0}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>TABUNGAN BERJANGKA KSP DWIJAYA PLERED</h1>
+  <p>Jl. Fatahillah No.72A Weru - Plered Kab.Cirebon</p>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-t="monitor">Monitor</button>
+  <button class="tab" data-t="daftar">Daftar Tabungan</button>
+  <button class="tab" data-t="payment">Payment</button>
+  <button class="tab" data-t="print">Print Berjangka</button>
+</div>
+
+<main>
+  <section class="panel active" id="p-monitor">
+    <div class="bar"><input type="search" placeholder="Cari..." data-q="monitor"><span class="spacer"></span><button class="btn sec" data-r="monitor">⟳ Muat ulang</button></div>
+    <div class="wrap"><table id="tb-monitor"></table></div>
+  </section>
+
+  <section class="panel" id="p-daftar">
+    <div class="bar"><input type="search" placeholder="Cari..." data-q="daftar"><span class="spacer"></span>
+      <button class="btn" id="btnAddTab">+ Tambah Tabungan Baru</button>
+      <button class="btn sec" data-r="daftar">⟳ Muat ulang</button></div>
+    <div class="wrap"><table id="tb-daftar"></table></div>
+  </section>
+
+  <section class="panel" id="p-payment">
+    <div class="bar"><input type="search" placeholder="Cari..." data-q="payment">
+      <label><input type="checkbox" id="showOld"> Tampilkan data bulan lalu</label><span class="spacer"></span>
+      <button class="btn" id="btnAddPay">+ Tambah Payment Baru</button>
+      <button class="btn sec" data-r="payment">⟳ Muat ulang</button></div>
+    <div class="wrap"><table id="tb-payment"></table></div>
+  </section>
+
+  <section class="panel" id="p-print">
+    <div class="bar"><span class="spacer"></span><button class="btn" onclick="window.print()">🖨 Cetak</button><button class="btn sec" data-r="print">⟳ Muat ulang</button></div>
+    <div id="printArea"><div class="msg">Memuat...</div></div>
+  </section>
+</main>
+
+<footer>Copyright © 2026 Developed By : Hasyim.jr259@gmail.com</footer>
+
+<!-- Modal Tabungan -->
+<div class="modal" id="mTab"><div class="box">
+  <h3 id="mTabTitle">Tambah Tabungan Baru</h3>
+  <form id="fTab" autocomplete="off">
+    <label>No Tabungan</label><input name="notabungan" type="text" required>
+    <label>Nama</label><input name="nama" type="text" required>
+    <label>Tgl Mulai</label><input name="tglmulai" type="date" required>
+    <label>Akhir Angsuran</label><input name="akhirangsuran" type="date" required>
+    <label>Tgl Pencairan</label><input name="tglpencairan" type="date" required>
+    <label>Jangka Waktu</label>
+    <select name="jangkawaktu" required><option value="">-- pilih --</option>
+      <option>1 Tahun</option><option>2 Tahun</option><option>3 Tahun</option><option>4 Tahun</option><option>5 Tahun</option></select>
+    <label>Angsuran Perbulan</label><input name="angsuranperbulan" type="number" min="0" step="any" required>
+    <label>Nominal Yang Diterima</label><input name="nominalyangditerima" type="number" min="0" step="any" required>
+    <div class="actions"><button type="button" class="btn sec" data-close>Batal</button><button class="btn" type="submit">Simpan</button></div>
+  </form>
+</div></div>
+
+<!-- Modal Payment -->
+<div class="modal" id="mPay"><div class="box">
+  <h3>Tambah Payment Baru</h3>
+  <form id="fPay" autocomplete="off">
+    <label>No Tabungan</label><input name="notabungan" type="text" required>
+    <label>Keterangan</label>
+    <select name="keterangan" required><option value="">-- pilih --</option><option>Bayar</option><option>Lunas</option><option>Refund</option></select>
+    <div class="actions"><button type="button" class="btn sec" data-close>Batal</button><button class="btn" type="submit">Simpan</button></div>
+  </form>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+/* ====== KONFIGURASI: tempel URL Web App Apps Script (…/exec) ====== */
+const API_URL = "https://script.google.com/macros/s/AKfycbzWaIzgl-pDYze-VXsjTUoDq6tOestZ3qeT1ikH6_3mxnn0fae0uWzQRa8TDxcA34Fe/exec";
+/* ================================================================= */
+
+const COLS = {
+  monitor: ["No","Tanggal","No Tabungan","Nama","Tgl Mulai","Jt Tempo","Tgl Pencairan","Jangka Waktu","Angsuran","Jasa","Hasil Tas"],
+  daftar: ["No","No Tabungan","Nama","Tgl Mulai","Akhir Angsuran","Tgl Pencairan","Jangka Waktu","Angsuran Perbulan","Nominal Yang Diterima","Tgl Refund"],
+  payment: ["No Tabungan","Keterangan","Nama","Setoran","Angsuran","Tenor","Tgl Mulai","Jt Tempo","Tgl Pencairan","Hasil Tas","Saldo","Tgl & Wkt Bayar"]
+};
+const NUMCOLS = new Set(["angsuran","jasa","hasiltas","angsuranperbulan","nominalyangditerima","setoran","saldo"]);
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
+const $ = (s,r=document)=>r.querySelector(s);
+const DATA = {};
+let editRow = null;
+
+function toast(t,err){const e=$("#toast");e.textContent=t;e.style.background=err?"#b91c1c":"#0f172a";e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3500);}
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+async function api(params){
+  if(API_URL.startsWith("PASTE")) throw new Error("API_URL belum diisi di index.html");
+  const r = await fetch(API_URL+"?"+new URLSearchParams(params));
+  const j = await r.json(); if(j.error) throw new Error(j.error); return j;
+}
+async function post(body){
+  if(API_URL.startsWith("PASTE")) throw new Error("API_URL belum diisi di index.html");
+  const r = await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+  const j = await r.json(); if(j.error) throw new Error(j.error); return j;
+}
+
+/* ---------- tabel ---------- */
+async function load(name){
+  const t=$("#tb-"+name); t.innerHTML='<tr><td class="msg">Memuat data...</td></tr>';
+  try{ DATA[name]=await api({action:"data",sheet:name}); render(name); }
+  catch(e){ t.innerHTML='<tr><td class="msg err">Gagal memuat: '+esc(e.message)+'</td></tr>'; }
+}
+function parseIso(s){ const d=new Date(s); return isNaN(d)?null:d; }
+
+function render(name){
+  const d=DATA[name]; if(!d) return;
+  const map={}; d.headers.forEach((h,i)=>{ if(h&&map[norm(h)]===undefined) map[norm(h)]=i; });
+  const q=(($(`[data-q=${name}]`)||{}).value||"").toLowerCase();
+  const idx=COLS[name].map(c=>map[norm(c)]);
+  let rows=d.rows;
+  if(name==="payment" && !$("#showOld").checked){
+    const ti=map["tglwktbayar"], start=new Date(); start.setDate(1); start.setHours(0,0,0,0);
+    rows=rows.filter(r=>{ if(ti===undefined) return true; const dt=parseIso(r.r[ti]); return !dt || dt>=start; });
+  }
+  if(q) rows=rows.filter(r=>r.d.join(" ").toLowerCase().includes(q));
+  let h="<thead><tr>"+COLS[name].map(c=>"<th>"+esc(c)+"</th>").join("")+(name==="daftar"?"<th>Aksi</th>":"")+"</tr></thead><tbody>";
+  rows.forEach(r=>{
+    h+="<tr>"+idx.map((i,k)=>{const v=i===undefined?"":r.d[i];return `<td class="${NUMCOLS.has(norm(COLS[name][k]))?"num":""}">${esc(v)}</td>`;}).join("");
+    if(name==="daftar") h+=`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
+    h+="</tr>";
+  });
+  if(!rows.length) h+=`<tr><td colspan="${COLS[name].length+1}" class="msg">Tidak ada data</td></tr>`;
+  $("#tb-"+name).innerHTML=h+"</tbody>";
+}
+
+/* ---------- lembar print ---------- */
+async function loadPrint(){
+  const box=$("#printArea"); box.innerHTML='<div class="msg">Memuat...</div>';
+  try{
+    const g=await api({action:"print"});
+    const skip={}, span={};
+    g.merges.forEach(m=>{ span[m.r+","+m.c]=m; for(let r=m.r;r<m.r+m.rs;r++)for(let c=m.c;c<m.c+m.cs;c++) if(r!==m.r||c!==m.c) skip[r+","+c]=1; });
+    let h="<table><colgroup>"+g.colW.map((w,c)=>g.hidC[c]?"":`<col style="width:${w}px">`).join("")+"</colgroup>";
+    g.values.forEach((row,r)=>{
+      if(g.hidR[r]) return;
+      h+=`<tr style="height:${g.rowH[r]}px">`;
+      row.forEach((v,c)=>{
+        if(g.hidC[c]||skip[r+","+c]) return;
+        const m=span[r+","+c];
+        const st=`background:${g.bg[r][c]};color:${g.fc[r][c]};font-weight:${g.fw[r][c]};font-size:${Math.round(g.fs[r][c]*1.33)}px;text-align:${g.ha[r][c]==="general"?"left":g.ha[r][c]};vertical-align:${g.va[r][c]==="middle"?"middle":g.va[r][c]}`;
+        h+=`<td style="${st}"${m?` rowspan="${m.rs}" colspan="${m.cs}"`:""}>${esc(v)}</td>`;
+      });
+      h+="</tr>";
+    });
+    box.innerHTML=h+"</table>";
+  }catch(e){ box.innerHTML='<div class="msg err">Gagal memuat: '+esc(e.message)+'</div>'; }
+}
+
+/* ---------- tab ---------- */
+const loaded={};
+function openTab(t){
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.t===t));
+  document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id==="p-"+t));
+  if(!loaded[t]){ loaded[t]=1; t==="print"?loadPrint():load(t); }
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>openTab(b.dataset.t));
+document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>b.dataset.r==="print"?loadPrint():load(b.dataset.r));
+document.querySelectorAll("[data-q]").forEach(i=>i.oninput=()=>render(i.dataset.q));
+$("#showOld").onchange=()=>render("payment");
+
+/* ---------- modal ---------- */
+function show(id){$(id).classList.add("show");}
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest(".modal").classList.remove("show"));
+
+$("#btnAddTab").onclick=()=>{ editRow=null; $("#mTabTitle").textContent="Tambah Tabungan Baru"; $("#fTab").reset(); show("#mTab"); };
+$("#btnAddPay").onclick=()=>{ $("#fPay").reset(); show("#mPay"); };
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-edit]"); if(!b) return;
+  const d=DATA.daftar, row=d.rows.find(r=>r.row==b.dataset.edit); if(!row) return;
+  const map={}; d.headers.forEach((h,i)=>{ if(h&&map[norm(h)]===undefined) map[norm(h)]=i; });
+  editRow=row.row; $("#mTabTitle").textContent="Edit Tabungan"; const f=$("#fTab"); f.reset();
+  [...f.elements].forEach(el=>{
+    if(!el.name) return; const i=map[el.name]; if(i===undefined) return;
+    let v=row.r[i];
+    if(el.type==="date") v=String(v||"").slice(0,10);
+    else if(el.name==="jangkawaktu"){ v=/^\d+$/.test(String(v))?v+" Tahun":String(row.d[i]); }
+    else if(el.type==="number") v=v===""?"":Number(v);
+    el.value=v??"";
+  });
+  show("#mTab");
+});
+
+async function submitForm(form,body,modal,reload){
+  const btn=form.querySelector("[type=submit]"); btn.disabled=true; btn.textContent="Menyimpan...";
+  try{ await post(body); $(modal).classList.remove("show"); toast("Berhasil disimpan ke spreadsheet"); await load(reload); }
+  catch(e){ toast("Gagal: "+e.message,true); }
+  finally{ btn.disabled=false; btn.textContent="Simpan"; }
+}
+$("#fTab").onsubmit=e=>{
+  e.preventDefault(); const data=Object.fromEntries(new FormData(e.target));
+  if(data.akhirangsuran<data.tglmulai) return toast("Akhir Angsuran tidak boleh sebelum Tgl Mulai",true);
+  submitForm(e.target, editRow?{action:"updateTabungan",row:editRow,data}:{action:"addTabungan",data}, "#mTab","daftar");
+};
+$("#fPay").onsubmit=e=>{
+  e.preventDefault(); const data=Object.fromEntries(new FormData(e.target));
+  submitForm(e.target,{action:"addPayment",data},"#mPay","payment");
+};
+
+loaded.monitor=1; load("monitor");
+</script>
+</body>
+</html>
