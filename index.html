@@ -8,7 +8,9 @@
 :root{--biru:#1c4587;--bg:#eef2f8;--garis:#9aa9c4}
 *{box-sizing:border-box}
 body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:#1b2433;min-height:100vh;display:flex;flex-direction:column}
-.header{position:sticky;top:10px;z-index:50;margin:10px 14px 0;padding:14px 20px;text-align:center;background:#1c4587;border-radius:22px;box-shadow:0 6px 24px rgba(28,69,135,.25)}
+.header{position:sticky;top:10px;z-index:50;margin:10px 14px 0;padding:12px 20px;text-align:center;background:#1c4587;display:flex;align-items:center;justify-content:space-between;gap:14px;border-radius:22px;box-shadow:0 6px 24px rgba(28,69,135,.25)}
+.ht{flex:1}
+.logo{height:clamp(44px,7vw,76px);width:clamp(44px,7vw,76px);object-fit:contain;background:#fff;border-radius:14px;padding:3px}
 .header h1{margin:0;font-size:clamp(17px,2.6vw,28px);color:#fff;font-weight:700;letter-spacing:.5px}
 .header p{margin:4px 0 0;font-size:clamp(12px,1.5vw,15px);color:#fff;font-weight:400}
 .tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:16px 14px 10px}
@@ -29,6 +31,7 @@ th{background:var(--biru);color:#fff;position:sticky;top:0;z-index:2;text-align:
 tbody tr:nth-child(even){background:#f4f7fc}tbody tr:hover{background:#e3ebf8}
 td.num{text-align:right}
 th.nocol,td.nocol{width:1%;white-space:nowrap;text-align:center;padding:7px 8px}
+tr.sub td,tr.sub:hover td{background:#1c4587;color:#fff;font-weight:700;text-align:center}
 tr.jt td,tr.jt:hover td{border:none;background:#fff;font-weight:600;color:#1c4587}
 .bar select{padding:8px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
 .msg{padding:30px;text-align:center;color:#475569}
@@ -55,8 +58,12 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 <body>
 
 <div class="header">
-  <h1>TABUNGAN BERJANGKA KSP DWIJAYA PLERED</h1>
-  <p>Jl. Fatahillah No.72A Weru - Plered Kab.Cirebon</p>
+  <img class="logo" src="https://drive.google.com/thumbnail?id=1Oeb1uTHAeZf9_8ToBh0BqTD6SJ9kZvAO&sz=w400" alt="Logo kiri" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+  <div class="ht">
+    <h1>TABUNGAN BERJANGKA KSP DWIJAYA PLERED</h1>
+    <p>Jl. Fatahillah No.72A Weru - Plered Kab.Cirebon</p>
+  </div>
+  <img class="logo" src="https://drive.google.com/thumbnail?id=1jfsBzi9nmvYO8U65hbOwAKQ3uQ5iH6NS&sz=w400" alt="Logo kanan" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
 </div>
 
 <div class="tabs">
@@ -68,7 +75,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 
 <main>
   <section class="panel active" id="p-monitor">
-    <div class="bar"><input type="search" placeholder="Cari nama..." data-q="monitor"><select id="fPencairan"><option value="">Semua Tgl Pencairan</option></select><span class="spacer"></span><button class="btn sec" data-r="monitor">⟳ Muat ulang</button></div>
+    <div class="bar"><select id="fNama"><option value="">Semua Nama</option></select><select id="fPencairan"><option value="">Semua Tgl Pencairan</option></select><span class="spacer"></span><button class="btn sec" data-r="monitor">⟳ Muat ulang</button></div>
     <div class="wrap"><table id="tb-monitor"></table></div>
   </section>
 
@@ -133,7 +140,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbzWaIzgl-pDYze-VXsjTUoD
 
 const COLS = {
   monitor: ["No","Tanggal","No Tabungan","Nama","Tgl Mulai","Jt Tempo","Tgl Pencairan","Jangka Waktu","Angsuran","Jasa","Hasil Tas"],
-  daftar: ["No","No Tabungan","Nama","Tgl Mulai","Akhir Angsuran","Tgl Pencairan","Jangka Waktu","Angsuran Perbulan","Nominal Yang Diterima","Tgl Refund"],
+  daftar: ["No.","No Tabungan","Nama","Tgl Mulai","Akhir Angsuran","Tgl Pencairan","Jangka Waktu","Angsuran Perbulan","Nominal Yang Diterima","Tgl Refund"],
   payment: ["No Tabungan","Keterangan","Nama","Setoran","Angsuran","Tenor","Tgl Mulai","Jt Tempo","Tgl Pencairan","Hasil Tas","Saldo","Tgl & Wkt Bayar"]
 };
 const NUMCOLS = new Set(["angsuran","jasa","hasiltas","angsuranperbulan","nominalyangditerima","setoran","saldo"]);
@@ -173,13 +180,24 @@ function parseDt(v){
 }
 function colIndex(d){ const map={}; d.headers.forEach((h,i)=>{ if(h&&map[norm(h)]===undefined) map[norm(h)]=i; }); return map; }
 
-function fillPencairan(d,map){
-  const sel=$("#fPencairan"), cur=sel.value, pi=map["tglpencairan"];
-  if(pi===undefined) return;
-  const vals=[...new Set(d.rows.map(r=>String(r.d[pi]).trim()).filter(Boolean))];
-  vals.sort((a,b)=>{const x=parseDt(a),y=parseDt(b); return x&&y?x-y:a.localeCompare(b);});
-  sel.innerHTML='<option value="">Semua Tgl Pencairan</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
+function fillSelect(sel,first,vals,sorter){
+  const cur=sel.value; vals.sort(sorter);
+  sel.innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
   sel.value=vals.includes(cur)?cur:"";
+}
+function uniq(d,i){ return [...new Set(d.rows.map(r=>String(r.d[i]).trim()).filter(Boolean))]; }
+// tanggal terdekat dari hari ini: yang akan datang dulu (naik), lalu yang sudah lewat (terbaru dulu)
+function fillPencairan(d,map){
+  const pi=map["tglpencairan"]; if(pi===undefined) return;
+  const today=new Date(); today.setHours(0,0,0,0);
+  fillSelect($("#fPencairan"),"Semua Tgl Pencairan",uniq(d,pi),(a,b)=>{
+    const x=parseDt(a),y=parseDt(b); if(!x||!y) return a.localeCompare(b);
+    const fx=x>=today, fy=y>=today; if(fx!==fy) return fx?-1:1; return fx?x-y:y-x;
+  });
+}
+function fillNama(d,map){
+  const ni=map["nama"]; if(ni===undefined) return;
+  fillSelect($("#fNama"),"Semua Nama",uniq(d,ni),(a,b)=>a.localeCompare(b,"id"));
 }
 
 function render(name){
@@ -189,10 +207,10 @@ function render(name){
   const idx=COLS[name].map(c=>map[norm(c)]);
   let rows=d.rows;
   if(name==="monitor"){
-    fillPencairan(d,map);
-    const pv=$("#fPencairan").value, pi=map["tglpencairan"], ni=map["nama"];
+    fillPencairan(d,map); fillNama(d,map);
+    const pv=$("#fPencairan").value, nv=$("#fNama").value, pi=map["tglpencairan"], ni=map["nama"];
     if(pv&&pi!==undefined) rows=rows.filter(r=>String(r.d[pi]).trim()===pv);
-    if(q) rows=rows.filter(r=>String(ni!==undefined?r.d[ni]:r.d.join(" ")).toLowerCase().includes(q));
+    if(nv&&ni!==undefined) rows=rows.filter(r=>String(r.d[ni]).trim()===nv);
   } else if(q) rows=rows.filter(r=>r.d.join(" ").toLowerCase().includes(q));
   if(name==="payment" && !$("#showOld").checked){
     const ti=map["tglwktbayar"], start=new Date(); start.setDate(1); start.setHours(0,0,0,0);
@@ -200,12 +218,14 @@ function render(name){
   }
   const isNo=c=>norm(c)==="no";
   let h="<thead><tr>"+COLS[name].map(c=>`<th${isNo(c)?' class="nocol"':""}>${esc(c)}</th>`).join("")+(name==="daftar"?"<th>Aksi</th>":"")+"</tr></thead><tbody>";
-  rows.forEach(r=>{
+  rows.forEach((r,ri)=>{
     const j=name==="daftar"?r.d.findIndex(v=>norm(v).includes("jatuhtempo")):-1;
     if(j>-1){
       h+=`<tr class="jt"><td colspan="3">${esc(r.d[j])}</td>`;
       for(let k=3;k<COLS[name].length;k++){ const i=idx[k]; h+=`<td>${i===undefined||i===j?"":esc(r.d[i])}</td>`; }
-      h+="<td></td></tr>"; return;
+      h+="<td></td></tr>";
+      if(ri>0) h+='<tr class="sub">'+COLS[name].map(c=>`<td>${esc(c)}</td>`).join("")+"<td>Aksi</td></tr>";
+      return;
     }
     h+="<tr>"+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
     if(name==="daftar") h+=`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
@@ -250,6 +270,7 @@ document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>b.dataset.r==="pr
 document.querySelectorAll("[data-q]").forEach(i=>i.oninput=()=>render(i.dataset.q));
 $("#showOld").onchange=()=>render("payment");
 $("#fPencairan").onchange=()=>render("monitor");
+$("#fNama").onchange=()=>render("monitor");
 
 /* ---------- modal ---------- */
 function show(id){$(id).classList.add("show");}
