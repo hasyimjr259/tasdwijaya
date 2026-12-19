@@ -32,7 +32,10 @@ tbody tr:nth-child(even){background:#f4f7fc}tbody tr:hover{background:#e3ebf8}
 td.num{text-align:right}
 tbody th{position:static;background:#1c4587;color:#fff;font-weight:700;text-align:center;border:1px solid var(--garis)}
 th.nocol,td.nocol{width:1%;white-space:nowrap;text-align:center;padding:7px 8px}
-tr.jt td,tr.jt:hover td{border:none;background:#fff;font-weight:600;color:#1c4587}
+tr.jt td,tr.jt:hover td{border:none;background:#fff;font-weight:600;color:#1c4587;height:34px;padding-top:0;padding-bottom:0}
+tbody td.s0{position:sticky;top:0;z-index:3}
+tbody th.s1{position:sticky;top:34px;z-index:2}
+tr.tot td{font-weight:700}
 .bar select{padding:8px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
 .msg{padding:30px;text-align:center;color:#475569}
 .err{color:#b91c1c}
@@ -186,16 +189,15 @@ function fillSelect(sel,first,vals,sorter){
   sel.value=vals.includes(cur)?cur:"";
 }
 function uniq(d,i){ return [...new Set(d.rows.map(r=>String(r.d[i]).trim()).filter(Boolean))]; }
-// urut: tahun terdekat dengan tahun ini lebih dulu (tahun ini, depan, lalu yang lampau terbaru),
-// di dalam satu tahun urut bulan lalu tanggal
+// urut: tahun terdekat dari tahun ini, lalu bulan terdekat, lalu tanggal terdekat (yang akan datang lebih dulu saat jarak sama)
 function fillPencairan(d,map){
   const pi=map["tglpencairan"]; if(pi===undefined) return;
-  const cy=new Date().getFullYear();
-  const yr=y=>y>=cy?[0,y-cy]:[1,cy-y];
+  const t=new Date(), cy=t.getFullYear(), cm=t.getMonth(), cd=t.getDate();
+  const key=x=>{const dy=x.getFullYear()-cy,dm=x.getMonth()-cm,dd=x.getDate()-cd;
+    return [Math.abs(dy),dy<0?1:0,Math.abs(dm),dm<0?1:0,Math.abs(dd),dd<0?1:0];};
   fillSelect($("#fPencairan"),"Semua Tgl Pencairan",uniq(d,pi),(a,b)=>{
     const x=parseDt(a),y=parseDt(b); if(!x||!y) return (x?-1:y?1:0)||a.localeCompare(b);
-    const p=yr(x.getFullYear()),q=yr(y.getFullYear());
-    return p[0]-q[0]||p[1]-q[1]||x.getMonth()-y.getMonth()||x.getDate()-y.getDate();
+    const p=key(x),q=key(y); for(let i=0;i<6;i++) if(p[i]!==q[i]) return p[i]-q[i]; return 0;
   });
 }
 function fillNama(d,map){
@@ -225,17 +227,26 @@ function render(name){
     rows=rows.filter(r=>!isTitle(r));
   }
   const isNo=c=>norm(c)==="no";
-  const headRow=()=>"<tr>"+COLS[name].map(c=>`<th${isNo(c)?' class="nocol"':""}>${esc(c)}</th>`).join("")+(name==="daftar"?"<th>Aksi</th>":"")+"</tr>";
+  let hc=0;
+  const headRow=(cls)=>"<tr>"+COLS[name].map(c=>`<th class="${(isNo(c)?"nocol ":"")+(cls||"")}">${esc(c)}</th>`).join("")+(name==="daftar"?`<th class="${cls||""}">Aksi</th>`:"")+"</tr>";
+  // baris "Jatuh Tempo" (digabung di kolom No..Nama, tanpa garis) + baris header; grup pertama dibekukan
+  const group=(text,r,j)=>{
+    const first=hc++===0, c0=first?' class="s0"':"";
+    let x=`<tr class="jt"><td colspan="3"${c0}>${esc(text)}</td>`;
+    for(let k=3;k<COLS[name].length;k++){ const i=idx[k]; x+=`<td${c0}>${!r||i===undefined||i===j?"":esc(r.d[i])}</td>`; }
+    return x+`<td${c0}></td></tr>`+headRow(first?"s1":"");
+  };
   let h=name==="daftar"?"<tbody>":"<thead>"+headRow()+"</thead><tbody>";
-  if(name==="daftar" && rows.length && !(rows[0].d.some(v=>norm(v).includes("jatuhtempo")))) h+=headRow();
-  rows.forEach((r,ri)=>{
-    const j=name==="daftar"?r.d.findIndex(v=>norm(v).includes("jatuhtempo")):-1;
-    if(j>-1){
-      h+=headRow();
-      return;
+  const isJt=r=>r.d.some(v=>norm(v).includes("jatuhtempo"));
+  if(name==="daftar" && rows.length && !isJt(rows[0])) h+=group("Jatuh Tempo",null,-1);
+  rows.forEach(r=>{
+    if(name==="daftar"){
+      const j=r.d.findIndex(v=>norm(v).includes("jatuhtempo"));
+      if(j>-1){ h+=group(r.d[j],r,j); return; }
     }
-    h+="<tr>"+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
-    if(name==="daftar") h+=`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
+    const tot=name==="daftar" && r.d.some(v=>norm(v).startsWith("total"));
+    h+=`<tr${tot?' class="tot"':""}>`+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
+    if(name==="daftar") h+=tot?"<td></td>":`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
     h+="</tr>";
   });
   if(!rows.length) h+=`<tr><td colspan="${COLS[name].length+1}" class="msg">Tidak ada data</td></tr>`;
