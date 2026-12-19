@@ -30,7 +30,7 @@ th,td{border:1px solid var(--garis);padding:7px 10px;white-space:nowrap}
 th{background:var(--biru);color:#fff;position:sticky;top:0;z-index:2;text-align:center}
 tbody tr:nth-child(even){background:#f4f7fc}tbody tr:hover{background:#e3ebf8}
 td.num{text-align:right}
-tbody th{position:static}
+tbody th{position:static;background:#1c4587;color:#fff;font-weight:700;text-align:center;border:1px solid var(--garis)}
 th.nocol,td.nocol{width:1%;white-space:nowrap;text-align:center;padding:7px 8px}
 tr.jt td,tr.jt:hover td{border:none;background:#fff;font-weight:600;color:#1c4587}
 .bar select{padding:8px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
@@ -186,12 +186,16 @@ function fillSelect(sel,first,vals,sorter){
   sel.value=vals.includes(cur)?cur:"";
 }
 function uniq(d,i){ return [...new Set(d.rows.map(r=>String(r.d[i]).trim()).filter(Boolean))]; }
-// urut kronologis: tahun, bulan, tanggal (terkecil/terdekat lebih dulu)
+// urut: tahun terdekat dengan tahun ini lebih dulu (tahun ini, depan, lalu yang lampau terbaru),
+// di dalam satu tahun urut bulan lalu tanggal
 function fillPencairan(d,map){
   const pi=map["tglpencairan"]; if(pi===undefined) return;
+  const cy=new Date().getFullYear();
+  const yr=y=>y>=cy?[0,y-cy]:[1,cy-y];
   fillSelect($("#fPencairan"),"Semua Tgl Pencairan",uniq(d,pi),(a,b)=>{
-    const x=parseDt(a),y=parseDt(b); if(!x||!y) return a.localeCompare(b);
-    return x.getFullYear()-y.getFullYear()||x.getMonth()-y.getMonth()||x.getDate()-y.getDate();
+    const x=parseDt(a),y=parseDt(b); if(!x||!y) return (x?-1:y?1:0)||a.localeCompare(b);
+    const p=yr(x.getFullYear()),q=yr(y.getFullYear());
+    return p[0]-q[0]||p[1]-q[1]||x.getMonth()-y.getMonth()||x.getDate()-y.getDate();
   });
 }
 function fillNama(d,map){
@@ -214,6 +218,11 @@ function render(name){
   if(name==="payment" && !$("#showOld").checked){
     const ti=map["tglwktbayar"], start=new Date(); start.setDate(1); start.setHours(0,0,0,0);
     if(ti!==undefined) rows=rows.filter(r=>{ const dt=parseDt(r.r[ti])||parseDt(r.d[ti]); return !dt || dt>=start; });
+  }
+  if(name==="daftar"){
+    const tn=new Set(COLS.daftar.map(norm).concat(["aksi"]));
+    const isTitle=r=>r.d.filter(v=>v!==""&&tn.has(norm(v))).length>=3;
+    rows=rows.filter(r=>!isTitle(r));
   }
   const isNo=c=>norm(c)==="no";
   const headRow=()=>"<tr>"+COLS[name].map(c=>`<th${isNo(c)?' class="nocol"':""}>${esc(c)}</th>`).join("")+(name==="daftar"?"<th>Aksi</th>":"")+"</tr>";
