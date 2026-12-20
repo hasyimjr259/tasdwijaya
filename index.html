@@ -16,7 +16,7 @@ body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);
 .header h2{margin:2px 0 0;font-size:clamp(14px,2vw,22px);color:#fff;font-weight:700;letter-spacing:.5px}
 .header p{margin:4px 0 0;font-size:clamp(12px,1.5vw,15px);color:#fff;font-weight:400}
 .tabs{display:flex;margin:0;background:#fff}
-.tab{flex:1;border:0;border-right:1px solid #cfd8e8;border-radius:0;padding:11px 10px;background:#fff;color:var(--biru);font-weight:600;font-size:15px;cursor:pointer}
+.tab{flex:1;border:0;border-right:1px solid #cfd8e8;border-radius:0;height:34px;padding:0 10px;background:#fff;color:var(--biru);font-weight:600;font-size:14px;cursor:pointer}
 .tab:last-child{border-right:0}
 .tab.active{background:#64748b;color:#fff}
 main{flex:1;width:100%;padding:0 14px 14px}
@@ -30,7 +30,7 @@ main{flex:1;width:100%;padding:0 14px 14px}
 .wrap{width:100%;overflow:auto;max-height:calc(100vh - 290px);background:#fff;border-radius:0}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border:1px solid var(--garis);padding:7px 10px;white-space:nowrap}
-th{background:var(--biru);color:#fff;position:sticky;top:0;z-index:2;text-align:center}
+th{background:var(--biru);color:#fff;position:sticky;top:0;z-index:2;text-align:center;height:34px}
 tbody tr:nth-child(even){background:#f4f7fc}tbody tr:hover{background:#e3ebf8}
 td.num{text-align:right}
 tbody th{position:static;background:#1c4587;color:#fff;font-weight:700;text-align:center;border:1px solid var(--garis)}
@@ -39,6 +39,8 @@ tr.jt td,tr.jt:hover td{border:none;background:#fff;font-weight:600;font-size:17
 tbody td.s0{position:sticky;top:0;z-index:3}
 tbody th.s1{position:sticky;top:34px;z-index:2}
 tr.tot td{font-weight:700}
+tbody tr.tot td{background:#d9ead3}
+tbody tr.tot.all td{background:#f4cccc}
 td.ctr{text-align:center}
 tbody tr.nx td{background:#ffffcc}
 tbody tr.due td{color:#980000}
@@ -102,7 +104,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 
   <section class="panel" id="p-payment">
     <div class="bar"><input type="search" placeholder="Cari..." data-q="payment">
-      <label><input type="checkbox" id="showOld"> Tampilkan data bulan lalu</label><span class="spacer"></span>
+      <label><input type="checkbox" id="showOld"> Tampilkan semua data</label><span class="spacer"></span>
       <button class="btn" id="btnAddPay">+ Tambah Payment Baru</button>
       <button class="btn sec" data-r="payment">⟳ Muat ulang</button></div>
     <div class="wrap"><table id="tb-payment"></table></div>
@@ -203,9 +205,9 @@ function render(name){
   const idx=COLS[name].map(c=>map[norm(c)]);
   let rows=d.rows;
   if(q) rows=rows.filter(r=>r.d.join(" ").toLowerCase().includes(q));
-  if(name==="payment" && !$("#showOld").checked){
-    const ti=map["tglwktbayar"], start=new Date(); start.setDate(1); start.setHours(0,0,0,0);
-    if(ti!==undefined) rows=rows.filter(r=>{ const dt=parseDt(r.r[ti])||parseDt(r.d[ti]); return !dt || dt>=start; });
+  if(name==="payment"){
+    rows=rows.slice().reverse();                        // data terbaru (baris paling bawah di sheet) tampil paling atas
+    if(!$("#showOld").checked) rows=rows.slice(0,30);   // hanya 30 data terbaru
   }
   if(name==="daftar"){
     const tn=new Set(COLS.daftar.map(norm).concat(["aksi"]));
@@ -231,6 +233,7 @@ function render(name){
       if(j>-1){ h+=group(r.d[j],r,j); return; }
     }
     const tot=name!=="payment" && r.d.some(v=>norm(v).startsWith("total"));
+    const all=tot && name==="daftar" && r.d.some(v=>norm(v).startsWith("totalkeseluruhan"));
     const kos=name==="monitor" && idx.every((i,k)=>isNo(COLS[name][k])||i===undefined||String(r.d[i]).trim()==="");
     let rc="", pnc=false;
     if(name==="monitor"){
@@ -240,7 +243,7 @@ function render(name){
       if(jt){ const j0=new Date(jt.getFullYear(),jt.getMonth(),jt.getDate()); if(j0<=t0) rc="due"; else if(j0>=nm) rc="nx"; }
       pnc=!!pc && pc.getFullYear()===now.getFullYear() && pc.getMonth()===now.getMonth();
     }
-    const trc=[tot?"tot":kos?"kos":"",rc].filter(Boolean).join(" ");
+    const trc=[tot?(all?"tot all":"tot"):kos?"kos":"",rc].filter(Boolean).join(" ");
     h+=`<tr${trc?` class="${trc}"`:""}>`+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num ":"")+(name!=="payment"&&CTR.has(norm(c))?"ctr ":"")+(pnc&&norm(c)==="tglpencairan"?"pnc":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
     if(name==="daftar") h+=tot?"<td></td>":`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
     h+="</tr>";
