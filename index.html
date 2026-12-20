@@ -270,18 +270,6 @@ async function loadPrint(){
       const m=span[r+","+t]; let k=t+(m?m.cs:1);
       for(;k<row.length&&String(row[k]).trim()==="";k++) clear[r+","+k]=1;
     }));
-    // "Setor Tabungan Berjangka" digabung dengan sel kosong di kanannya
-    const ext={};
-    g.values.forEach((row,r)=>row.forEach((v,c)=>{
-      if(!norm(v).includes("setortabunganberjangka")||skip[r+","+c]) return;
-      const m=span[r+","+c], rs=m?m.rs:1; let add=0;
-      for(let k=(m?m.c+m.cs:c+1);k<row.length;k++){
-        if(g.hidC[k]) continue;
-        if(String(row[k]).trim()!==""||skip[r+","+k]||span[r+","+k]) break;
-        add++; for(let q=r;q<r+rs;q++) skip[q+","+k]=1;
-      }
-      if(add) ext[r+","+c]=add;
-    }));
     let h="<table><colgroup>"+g.colW.map((w,c)=>g.hidC[c]?"":`<col style="width:${w}px">`).join("")+"</colgroup>";
     g.values.forEach((row,r)=>{
       if(g.hidR[r]) return;
@@ -291,9 +279,8 @@ async function loadPrint(){
         const m=span[r+","+c];
         const st=`background:${g.bg[r][c]};color:${g.fc[r][c]};font-weight:${g.fw[r][c]};font-size:${Math.round(g.fs[r][c]*1.33)}px;text-align:${g.ha[r][c]==="general"?"left":g.ha[r][c]};vertical-align:${g.va[r][c]==="middle"?"middle":g.va[r][c]}`;
         const key=r+","+c;
-        const ex=(over[key]?";overflow:visible;white-space:nowrap":"")+(clear[key]?";background:transparent":"")+(ext[key]?";white-space:nowrap":"");
-        const cs=(m?m.cs:1)+(ext[key]||0);
-        h+=`<td style="${st}${ex}"${m&&m.rs>1?` rowspan="${m.rs}"`:""}${cs>1?` colspan="${cs}"`:""}>${esc(v)}</td>`;
+        const ex=(over[key]?";overflow:visible;white-space:nowrap":"")+(clear[key]?";background:transparent":"");
+        h+=`<td style="${st}${ex}"${m?` rowspan="${m.rs}" colspan="${m.cs}"`:""}>${esc(v)}</td>`;
       });
       h+="</tr>";
     });
