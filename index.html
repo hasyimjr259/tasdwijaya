@@ -259,6 +259,17 @@ async function loadPrint(){
     const g=await api({action:"print"});
     const skip={}, span={};
     g.merges.forEach(m=>{ span[m.r+","+m.c]=m; for(let r=m.r;r<m.r+m.rs;r++)for(let c=m.c;c<m.c+m.cs;c++) if(r!==m.r||c!==m.c) skip[r+","+c]=1; });
+    // teks "Keterangan" tidak dibungkus: boleh melewati batas sel ke kanan
+    const over={}, clear={};
+    g.values.forEach((row,r)=>row.forEach((v,c)=>{
+      const n=norm(v); if(!n.startsWith("keterangan")) return;
+      let t=c;
+      if(n==="keterangan"){ t=-1; for(let k=c+1;k<row.length;k++){ if(norm(row[k])!==""){ t=k; break; } } }
+      if(t<0) return;
+      over[r+","+t]=1;
+      const m=span[r+","+t]; let k=t+(m?m.cs:1);
+      for(;k<row.length&&String(row[k]).trim()==="";k++) clear[r+","+k]=1;
+    }));
     let h="<table><colgroup>"+g.colW.map((w,c)=>g.hidC[c]?"":`<col style="width:${w}px">`).join("")+"</colgroup>";
     g.values.forEach((row,r)=>{
       if(g.hidR[r]) return;
@@ -267,7 +278,9 @@ async function loadPrint(){
         if(g.hidC[c]||skip[r+","+c]) return;
         const m=span[r+","+c];
         const st=`background:${g.bg[r][c]};color:${g.fc[r][c]};font-weight:${g.fw[r][c]};font-size:${Math.round(g.fs[r][c]*1.33)}px;text-align:${g.ha[r][c]==="general"?"left":g.ha[r][c]};vertical-align:${g.va[r][c]==="middle"?"middle":g.va[r][c]}`;
-        h+=`<td style="${st}"${m?` rowspan="${m.rs}" colspan="${m.cs}"`:""}>${esc(v)}</td>`;
+        const key=r+","+c;
+        const ex=(over[key]?";overflow:visible;white-space:nowrap":"")+(clear[key]?";background:transparent":"");
+        h+=`<td style="${st}${ex}"${m?` rowspan="${m.rs}" colspan="${m.cs}"`:""}>${esc(v)}</td>`;
       });
       h+="</tr>";
     });
