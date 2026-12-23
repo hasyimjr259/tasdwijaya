@@ -149,6 +149,8 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
     <label>No Tabungan</label><input name="notabungan" type="text" required>
     <label>Keterangan</label>
     <select name="keterangan" required><option value="">-- pilih --</option><option>Bayar</option><option>Lunas</option><option>Refund</option></select>
+    <label>Teller</label>
+    <select name="teller" id="selTeller" required><option value="">Memuat...</option></select>
     <div class="actions"><button type="button" class="btn sec" data-close>Batal</button><button class="btn" type="submit">Simpan</button></div>
   </form>
 </div></div>
@@ -165,7 +167,7 @@ const COLS = {
   daftar: ["No.","No Tabungan","Nama","Tgl Mulai","Akhir Angsuran","Tgl Pencairan","Jangka Waktu","Angsuran Perbulan","Nominal Yang Diterima","Tgl Refund"],
   payment: ["No Tabungan","Keterangan","Nama","Setoran","Angsuran","Tenor","Tgl Mulai","Jt Tempo","Tgl Pencairan","Hasil Tas","Saldo","Tgl & Wkt Bayar"]
 };
-const CTR = new Set(["tanggal","tglmulai","jttempo","tglpencairan","jangkawaktu","akhirangsuran"]);
+const CTR = new Set(["tanggal","tglmulai","jttempo","tglpencairan","jangkawaktu","akhirangsuran","tglrefund"]);
 const PCTR = new Set(["keterangan","angsuran","tenor","tglmulai","jttempo","tglpencairan","tglwktbayar"]);
 const ketClass=x=>{const v=norm(x==null?"":x); return v.includes("lunas")?"kl ":v.includes("refund")?"kr ":v.includes("bayar")?"kb ":"";};
 const NUMCOLS = new Set(["angsuran","jasa","hasiltas","angsuranperbulan","nominalyangditerima","setoran","saldo"]);
@@ -212,7 +214,7 @@ function render(name){
   const q=(($(`[data-q=${name}]`)||{}).value||"").toLowerCase();
   const idx=COLS[name].map(c=>map[norm(c)]);
   let rows=d.rows;
-  if(q) rows=rows.filter(r=>r.d.join(" ").toLowerCase().includes(q));
+  if(q) rows=rows.filter(r=>(name==="payment"?idx.map(i=>i===undefined?"":r.d[i]).join(" "):r.d.join(" ")).toLowerCase().includes(q));
   if(name==="payment"){
     rows=rows.slice().reverse();                        // data terbaru (baris paling bawah di sheet) tampil paling atas
     if(!$("#showOld").checked) rows=rows.slice(0,30);   // hanya 30 data terbaru
@@ -227,10 +229,10 @@ function render(name){
   const headRow=(cls)=>"<tr>"+COLS[name].map(c=>`<th class="${(isNo(c)?"nocol ":"")+(cls||"")}">${esc(c)}</th>`).join("")+(name==="daftar"?`<th class="${cls||""}">Aksi</th>`:"")+"</tr>";
   // baris "Jatuh Tempo" (digabung di kolom No..Nama, tanpa garis) + baris header; grup pertama dibekukan
   const group=(text,r,j)=>{
-    const first=hc++===0, c0=first?' class="s0"':"";
+    const first=hc++===0, c0="";
     let x=`<tr class="jt"><td colspan="3"${c0}>${esc(text)}</td>`;
     for(let k=3;k<COLS[name].length;k++){ const i=idx[k]; x+=`<td${c0}>${!r||i===undefined||i===j?"":esc(r.d[i])}</td>`; }
-    return x+`<td${c0}></td></tr>`+headRow(first?"s1":"");
+    return x+`<td${c0}></td></tr>`+headRow("");
   };
   let h=name==="daftar"?"<tbody>":"<thead>"+headRow()+"</thead><tbody>";
   const isJt=r=>r.d.some(v=>norm(v).includes("jatuhtempo"));
@@ -253,7 +255,8 @@ function render(name){
     }
     const trc=[tot?(all?"tot all":"tot"):kos?"kos":"",rc].filter(Boolean).join(" ");
     h+=`<tr${trc?` class="${trc}"`:""}>`+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num ":"")+((name==="payment"?PCTR:CTR).has(norm(c))?"ctr ":"")+(name==="payment"&&norm(c)==="keterangan"&&i!==undefined?ketClass(r.d[i]):"")+(pnc&&norm(c)==="tglpencairan"?"pnc":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
-    if(name==="daftar") h+=tot?"<td></td>":`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
+    const ni=map["nominalyangditerima"], noNom=ni!==undefined&&String(r.d[ni]).trim()==="";
+    if(name==="daftar") h+=(tot||noNom)?"<td></td>":`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
     h+="</tr>";
   });
   if(!rows.length) h+=`<tr><td colspan="${COLS[name].length+1}" class="msg">Tidak ada data</td></tr>`;
@@ -348,7 +351,14 @@ function autoDates(){
 }
 $("#fTab").elements.tglmulai.addEventListener("change",autoDates);
 $("#fTab").elements.jangkawaktu.addEventListener("change",autoDates);
-$("#btnAddPay").onclick=()=>{ $("#fPay").reset(); show("#mPay"); };
+async function loadTellers(){
+  const sel=$("#selTeller"); sel.innerHTML='<option value="">Memuat...</option>';
+  try{
+    const j=await api({action:"teller"});
+    sel.innerHTML='<option value="">-- pilih --</option>'+j.list.map(v=>`<option>${esc(v)}</option>`).join("");
+  }catch(e){ sel.innerHTML='<option value="">Gagal memuat</option>'; toast("Gagal memuat daftar Teller: "+e.message,true); }
+}
+$("#btnAddPay").onclick=()=>{ $("#fPay").reset(); show("#mPay"); loadTellers(); };
 
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-edit]"); if(!b) return;
