@@ -41,6 +41,7 @@ tbody th.s1{position:sticky;top:34px;z-index:2}
 tr.tot td{font-weight:700}
 tbody tr.tot td{background:#d9ead3}
 tbody tr.tot.all td{background:#f4cccc}
+.ttl{background:#fff;color:#215a6c;font-size:17px;font-weight:400;text-align:left;padding:9px 12px}
 td.ctr{text-align:center}
 tbody tr.nx td{background:#ffffcc}
 tbody tr.due td{color:#980000}
@@ -97,6 +98,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 <main>
   <section class="panel active" id="p-monitor">
     <div class="bar"><input type="search" placeholder="Cari..." data-q="monitor"><span class="spacer"></span><button class="btn sec" data-r="monitor">⟳ Muat ulang</button></div>
+    <div class="ttl" id="ttl-monitor" style="display:none"></div>
     <div class="wrap"><table id="tb-monitor"></table></div>
   </section>
 
@@ -211,6 +213,7 @@ function colIndex(d){ const map={}; d.headers.forEach((h,i)=>{ if(h&&map[norm(h)
 function render(name){
   const d=DATA[name]; if(!d) return;
   const map=colIndex(d);
+  if(name==="monitor"){ const t=$("#ttl-monitor"), v=String(d.title||"").trim(); t.textContent=v; t.style.display=v?"block":"none"; }
   const q=(($(`[data-q=${name}]`)||{}).value||"").toLowerCase();
   const idx=COLS[name].map(c=>map[norm(c)]);
   let rows=d.rows;
@@ -230,6 +233,7 @@ function render(name){
   // baris "Jatuh Tempo" (digabung di kolom No..Nama, tanpa garis) + baris header; grup pertama dibekukan
   const group=(text,r,j)=>{
     const first=hc++===0, c0="";
+    if(first){ const n=norm(text); if(n==="jatuhtempo"||n.includes("pertama")) text="Jatuh Tempo Januari"; }
     let x=`<tr class="jt"><td colspan="3"${c0}>${esc(text)}</td>`;
     for(let k=3;k<COLS[name].length;k++){ const i=idx[k]; x+=`<td${c0}>${!r||i===undefined||i===j?"":esc(r.d[i])}</td>`; }
     return x+`<td${c0}></td></tr>`+headRow("");
