@@ -71,6 +71,14 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
   #printArea{position:absolute;left:0;top:0;width:100%;max-height:none;overflow:visible;padding:0;background:none}
   #printArea table{margin:0 auto}   /* Horizontally center on page */
   @page{margin:10mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* cetak tab Payment: hanya tabel yang sedang tampil */
+  body.pp #p-payment .wrap,body.pp #p-payment .wrap *{visibility:visible}
+  body.pp #p-payment .wrap{position:absolute;left:0;top:0;width:100%;max-height:none;overflow:visible;background:none}
+  body.pp #p-payment table{width:100%;font-size:11px}
+  body.pp #p-payment th{position:static}
+  body.pp #p-payment thead{display:table-header-group}
+  body.pp #p-payment tr{break-inside:avoid}
 }
 </style>
 </head>
@@ -113,6 +121,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
     <div class="bar"><input type="search" placeholder="Cari..." data-q="payment">
       <label><input type="checkbox" id="showOld"> Tampilkan semua data</label><span class="spacer"></span>
       <button class="btn" id="btnAddPay">+ Tambah Payment Baru</button>
+      <button class="btn" onclick="window.print()">🖨 Cetak</button>
       <button class="btn sec" data-r="payment">⟳ Muat ulang</button></div>
     <div class="wrap"><table id="tb-payment"></table></div>
   </section>
@@ -128,6 +137,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 <!-- Modal Tabungan -->
 <div class="modal" id="mTab"><div class="box">
   <h3 id="mTabTitle">Tambah Tabungan Baru</h3>
+  <div id="editInfo" style="display:none;font-size:13px;color:#475569"></div>
   <form id="fTab" autocomplete="off">
     <label>No Tabungan</label><input name="notabungan" type="text" required>
     <label>Nama</label><input name="nama" type="text" required>
@@ -230,15 +240,15 @@ function render(name){
   const isNo=c=>norm(c)==="no";
   let hc=0;
   const headRow=(cls)=>"<tr>"+COLS[name].map(c=>`<th class="${(isNo(c)?"nocol ":"")+(cls||"")}">${esc(c)}</th>`).join("")+(name==="daftar"?`<th class="${cls||""}">Aksi</th>`:"")+"</tr>";
-  // baris "Jatuh Tempo" (digabung di kolom No..Nama, tanpa garis) + baris header; grup pertama dibekukan
+  // tiap tabel Jatuh Tempo = satu <tbody>; judul + header dibekukan selama tabelnya masih terlihat
   const group=(text,r,j)=>{
-    const first=hc++===0, c0="";
+    const first=hc++===0, c0=' class="s0"';
     if(first){ const n=norm(text); if(n==="jatuhtempo"||n.includes("pertama")) text="Jatuh Tempo Januari"; }
     let x=`<tr class="jt"><td colspan="3"${c0}>${esc(text)}</td>`;
     for(let k=3;k<COLS[name].length;k++){ const i=idx[k]; x+=`<td${c0}>${!r||i===undefined||i===j?"":esc(r.d[i])}</td>`; }
-    return x+`<td${c0}></td></tr>`+headRow("");
+    return (first?"":"</tbody>")+"<tbody>"+x+`<td${c0}></td></tr>`+headRow("s1");
   };
-  let h=name==="daftar"?"<tbody>":"<thead>"+headRow()+"</thead><tbody>";
+  let h=name==="daftar"?"":"<thead>"+headRow()+"</thead><tbody>";
   const isJt=r=>r.d.some(v=>norm(v).includes("jatuhtempo"));
   if(name==="daftar" && rows.length && !isJt(rows[0])) h+=group("Jatuh Tempo",null,-1);
   rows.forEach(r=>{
@@ -260,11 +270,11 @@ function render(name){
     const trc=[tot?(all?"tot all":"tot"):kos?"kos":"",rc].filter(Boolean).join(" ");
     h+=`<tr${trc?` class="${trc}"`:""}>`+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num ":"")+((name==="payment"?PCTR:CTR).has(norm(c))?"ctr ":"")+(name==="payment"&&norm(c)==="keterangan"&&i!==undefined?ketClass(r.d[i]):"")+(pnc&&norm(c)==="tglpencairan"?"pnc":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
     const ni=map["nominalyangditerima"], noNom=ni!==undefined&&String(r.d[ni]).trim()==="";
-    if(name==="daftar") h+=(tot||noNom)?"<td></td>":`<td><button class="btn sm" data-edit="${r.row}">Edit</button></td>`;
+    if(name==="daftar") h+=(tot||noNom)?"<td></td>":`<td><button class="btn sm" data-edit="${r.row}">Close</button></td>`;
     h+="</tr>";
   });
   if(!rows.length) h+=`<tr><td colspan="${COLS[name].length+1}" class="msg">Tidak ada data</td></tr>`;
-  $("#tb-"+name).innerHTML=h+"</tbody>";
+  $("#tb-"+name).innerHTML=(name==="daftar"&&hc===0?"<tbody>":"")+h+"</tbody>";
 }
 
 /* ---------- lembar print ---------- */
@@ -339,7 +349,16 @@ $("#showOld").onchange=()=>render("payment");
 function show(id){$(id).classList.add("show");}
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest(".modal").classList.remove("show"));
 
-$("#btnAddTab").onclick=()=>{ editRow=null; $("#mTabTitle").textContent="Tambah Tabungan Baru"; $("#fTab").reset(); $("#wRefund").style.display="none"; show("#mTab"); };
+function setEditMode(on){
+  const keep=new Set(["nominalyangditerima","tglrefund"]);
+  [...$("#fTab").elements].forEach(el=>{
+    if(!el.name||keep.has(el.name)) return;
+    el.disabled=on;
+    const lb=el.previousElementSibling; if(lb&&lb.tagName==="LABEL") lb.style.display=on?"none":"";
+  });
+  $("#editInfo").style.display=on?"block":"none";
+}
+$("#btnAddTab").onclick=()=>{ setEditMode(false); editRow=null; $("#mTabTitle").textContent="Tambah Tabungan Baru"; $("#fTab").reset(); $("#wRefund").style.display="none"; show("#mTab"); };
 /* isi otomatis Akhir Angsuran (12n-1 bulan) dan Tgl Pencairan (12n bulan) dari Tgl Mulai */
 function addMonths(d,m){
   const t=new Date(d.getFullYear(),d.getMonth()+m,1), last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();
@@ -368,7 +387,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-edit]"); if(!b) return;
   const d=DATA.daftar, row=d.rows.find(r=>r.row==b.dataset.edit); if(!row) return;
   const map={}; d.headers.forEach((h,i)=>{ if(h&&map[norm(h)]===undefined) map[norm(h)]=i; });
-  editRow=row.row; $("#mTabTitle").textContent="Edit Tabungan"; const f=$("#fTab"); f.reset(); $("#wRefund").style.display="block";
+  editRow=row.row; setEditMode(true); $("#mTabTitle").textContent="Close Tabungan"; const f=$("#fTab"); f.reset(); $("#wRefund").style.display="block";
   [...f.elements].forEach(el=>{
     if(!el.name) return; const i=map[el.name]; if(i===undefined) return;
     let v=row.r[i];
@@ -377,6 +396,7 @@ document.addEventListener("click",e=>{
     else if(el.type==="number") v=(v===""||v==null||isNaN(Number(v)))?"":Number(v);
     el.value=v??"";
   });
+  $("#editInfo").textContent=[row.d[map["notabungan"]],row.d[map["nama"]]].filter(Boolean).join(" — ");
   show("#mTab");
 });
 
@@ -396,6 +416,9 @@ $("#fPay").onsubmit=e=>{
   e.preventDefault(); const data=Object.fromEntries(new FormData(e.target));
   submitForm(e.target,{action:"addPayment",data},"#mPay","payment");
 };
+
+window.addEventListener("beforeprint",()=>{ if($("#p-payment").classList.contains("active")) document.body.classList.add("pp"); });
+window.addEventListener("afterprint",()=>document.body.classList.remove("pp"));
 
 loaded.monitor=1; load("monitor");
 
