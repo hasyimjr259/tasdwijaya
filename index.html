@@ -46,6 +46,7 @@ td.ctr{text-align:center}
 tbody tr.nx td{background:#ffffcc}
 tbody tr.due td{color:#980000}
 tbody tr td.pnc{background:#ffd966}
+tbody tr td.twb{color:#073763}
 tbody tr td.kb{color:#215a6c;background:#c6dbe1}
 tbody tr td.kl{color:#b10202;background:#ffcfc9}
 tbody tr td.kr{color:#473821;background:#ffe5a0}
@@ -267,7 +268,7 @@ function render(name){
       pnc=!!pc && pc.getFullYear()===now.getFullYear() && pc.getMonth()===now.getMonth();
     }
     const trc=[tot?(all?"tot all":"tot"):kos?"kos":"",rc].filter(Boolean).join(" ");
-    h+=`<tr${trc?` class="${trc}"`:""}>`+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num ":"")+((name==="payment"?PCTR:CTR).has(norm(c))?"ctr ":"")+(name==="payment"&&norm(c)==="keterangan"&&i!==undefined?ketClass(r.d[i]):"")+(pnc&&norm(c)==="tglpencairan"?"pnc":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
+    h+=`<tr${trc?` class="${trc}"`:""}>`+idx.map((i,k)=>{const c=COLS[name][k];const cls=(isNo(c)?"nocol ":"")+(NUMCOLS.has(norm(c))?"num ":"")+((name==="payment"?PCTR:CTR).has(norm(c))?"ctr ":"")+(name==="payment"&&norm(c)==="keterangan"&&i!==undefined?ketClass(r.d[i]):"")+(name==="payment"&&norm(c)==="tglwktbayar"?"twb ":"")+(pnc&&norm(c)==="tglpencairan"?"pnc":"");return `<td class="${cls.trim()}">${esc(i===undefined?"":r.d[i])}</td>`;}).join("");
     const ni=map["nominalyangditerima"], noNom=ni!==undefined&&String(r.d[ni]).trim()==="";
     if(name==="daftar") h+=(tot||noNom)?"<td></td>":`<td><button class="btn sm" data-edit="${r.row}">Close</button></td>`;
     h+="</tr>";
@@ -352,7 +353,7 @@ function setEditMode(on){
   const keep=new Set(["nominalyangditerima","tglrefund"]);
   [...$("#fTab").elements].forEach(el=>{
     if(!el.name||keep.has(el.name)) return;
-    el.disabled=on;
+    el.disabled=on; el.style.display=on?"none":"";
     const lb=el.previousElementSibling; if(lb&&lb.tagName==="LABEL") lb.style.display=on?"none":"";
   });
   $("#editInfo").style.display=on?"block":"none";
