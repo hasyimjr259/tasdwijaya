@@ -60,6 +60,11 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 .box{background:#fff;border-radius:18px;width:100%;max-width:460px;padding:20px;max-height:92vh;overflow:auto}
 .box h3{margin:0 0 12px;color:var(--biru)}
 .box label{display:block;font-size:13px;font-weight:600;margin:10px 0 3px}
+.box label.ket{font-size:15px;font-weight:400;margin:12px 0 6px}
+.box #wRefund label{font-size:15px;margin-top:14px}
+.seg{display:flex;gap:12px}
+.seg button{flex:1;padding:12px 10px;border:1px solid var(--garis);border-radius:12px;background:#eee;color:#000;font-size:15px;font-weight:600;cursor:pointer}
+.seg button.on{background:#1c4587;border-color:#1c4587;color:#ffffff}
 .box input,.box select{width:100%;padding:9px 10px;border:1px solid var(--garis);border-radius:9px;font-size:14px}
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 #toast{position:fixed;right:16px;bottom:56px;background:#11734b;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:200}
@@ -137,7 +142,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 <!-- Modal Tabungan -->
 <div class="modal" id="mTab"><div class="box">
   <h3 id="mTabTitle">Tambah Tabungan Baru</h3>
-  <div id="editInfo" style="display:none;font-size:13px;color:#475569"></div>
+  <div id="editInfo" style="display:none;font-size:15px;font-weight:600;color:#475569;margin-bottom:4px"></div>
   <form id="fTab" autocomplete="off">
     <label>No Tabungan</label><input name="notabungan" type="text" required>
     <label>Nama</label><input name="nama" type="text" required>
@@ -149,6 +154,8 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
     <label>Tgl Pencairan</label><input name="tglpencairan" type="date" required>
     <label>Angsuran Perbulan</label><input name="angsuranperbulan" type="number" min="0" step="any" required>
     <label>Nominal Yang Diterima</label><input name="nominalyangditerima" type="number" min="0" step="any">
+    <div id="wKet" style="display:none"><label class="ket">Pilih Keterangan</label>
+      <div class="seg"><button type="button" data-k="Pencairan" class="on">Pencairan</button><button type="button" data-k="Refund">Refund</button></div></div>
     <div id="wRefund" style="display:none"><label>Tgl Refund</label><input name="tglrefund" type="date"></div>
     <div class="actions"><button type="button" class="btn sec" data-close>Batal</button><button class="btn" type="submit">Simpan</button></div>
   </form>
@@ -350,14 +357,23 @@ function show(id){$(id).classList.add("show");}
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest(".modal").classList.remove("show"));
 
 function setEditMode(on){
-  const keep=new Set(["nominalyangditerima","tglrefund"]);
+  const keep=new Set(["tglrefund"]);
   [...$("#fTab").elements].forEach(el=>{
     if(!el.name||keep.has(el.name)) return;
     el.disabled=on; el.style.display=on?"none":"";
     const lb=el.previousElementSibling; if(lb&&lb.tagName==="LABEL") lb.style.display=on?"none":"";
   });
   $("#editInfo").style.display=on?"block":"none";
+  $("#wKet").style.display=on?"block":"none";
+  setKet("Pencairan");
 }
+let ket="Pencairan";
+function setKet(k){
+  ket=k;
+  document.querySelectorAll("#wKet .seg button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+  $("#fTab").elements.tglrefund.required=(editRow!==null&&k==="Refund");   // Refund: Tgl Refund wajib; Pencairan: boleh kosong
+}
+document.querySelectorAll("#wKet .seg button").forEach(b=>b.onclick=()=>setKet(b.dataset.k));
 $("#btnAddTab").onclick=()=>{ setEditMode(false); editRow=null; $("#mTabTitle").textContent="Tambah Tabungan Baru"; $("#fTab").reset(); $("#wRefund").style.display="none"; show("#mTab"); };
 /* isi otomatis Akhir Angsuran (12n-1 bulan) dan Tgl Pencairan (12n bulan) dari Tgl Mulai */
 function addMonths(d,m){
@@ -387,7 +403,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-edit]"); if(!b) return;
   const d=DATA.daftar, row=d.rows.find(r=>r.row==b.dataset.edit); if(!row) return;
   const map={}; d.headers.forEach((h,i)=>{ if(h&&map[norm(h)]===undefined) map[norm(h)]=i; });
-  editRow=row.row; setEditMode(true); $("#mTabTitle").textContent="Close Tabungan"; const f=$("#fTab"); f.reset(); $("#wRefund").style.display="block";
+  editRow=row.row; setEditMode(true); setKet("Pencairan"); $("#mTabTitle").textContent="Close Tabungan"; const f=$("#fTab"); f.reset(); $("#wRefund").style.display="block";
   [...f.elements].forEach(el=>{
     if(!el.name) return; const i=map[el.name]; if(i===undefined) return;
     let v=row.r[i];
@@ -410,7 +426,11 @@ $("#fTab").onsubmit=e=>{
   e.preventDefault(); const data=Object.fromEntries(new FormData(e.target));
   if(!editRow) delete data.tglrefund;
   if(data.akhirangsuran<data.tglmulai) return toast("Akhir Angsuran tidak boleh sebelum Tgl Mulai",true);
-  submitForm(e.target, editRow?{action:"updateTabungan",row:editRow,data}:{action:"addTabungan",data}, "#mTab","daftar");
+  if(editRow){
+    if(ket==="Refund"&&!data.tglrefund) return toast("Tgl Refund wajib diisi untuk Refund",true);
+    return submitForm(e.target,{action:"closeTabungan",row:editRow,data:{jenis:ket,tglrefund:data.tglrefund||""}},"#mTab","daftar");
+  }
+  submitForm(e.target,{action:"addTabungan",data},"#mTab","daftar");
 };
 $("#fPay").onsubmit=e=>{
   e.preventDefault(); const data=Object.fromEntries(new FormData(e.target));
