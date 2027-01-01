@@ -62,7 +62,7 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 .box label{display:block;font-size:13px;font-weight:600;margin:10px 0 3px}
 .box input,.box select{width:100%;padding:9px 10px;border:1px solid var(--garis);border-radius:9px;font-size:14px}
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:12px;display:none;z-index:200}
+#toast{position:fixed;right:16px;bottom:56px;background:#11734b;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:200}
 #printArea{background:#fff;padding:10px;overflow:auto;max-height:calc(100vh - 290px);border-radius:0}
 #printArea table{width:auto;border-collapse:collapse;table-layout:fixed}
 #printArea td{border:none;padding:2px 4px;overflow:hidden;white-space:pre-wrap}
@@ -189,7 +189,7 @@ const DATA = {};
 const SIG = {};
 let editRow = null;
 
-function toast(t,err){const e=$("#toast");e.textContent=t;e.style.background=err?"#b91c1c":"#0f172a";e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3500);}
+function toast(t,err){const e=$("#toast");e.textContent=t;e.style.background=err?"#b91c1c":"#11734b";e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3500);}
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 
 async function api(params){
@@ -402,7 +402,7 @@ document.addEventListener("click",e=>{
 
 async function submitForm(form,body,modal,reload){
   const btn=form.querySelector("[type=submit]"); btn.disabled=true; btn.textContent="Menyimpan...";
-  try{ await post(body); $(modal).classList.remove("show"); toast("Berhasil disimpan ke spreadsheet"); await refreshAll(true); }
+  try{ await post(body); $(modal).classList.remove("show"); toast("Berhasil disimpan ke spreadsheet"); refreshOne(reload).then(()=>refreshAll(true)); }
   catch(e){ toast("Gagal: "+e.message,true); }
   finally{ btn.disabled=false; btn.textContent="Simpan"; }
 }
@@ -440,6 +440,13 @@ async function refreshAll(force){
     }));
   } finally { refreshing=false; }
   if(changed && !force) toast("Data diperbarui otomatis");
+}
+async function refreshOne(name){   // muat ulang satu tab saja (lebih cepat) setelah menyimpan
+  try{
+    const j=await api(name==="print"?{action:"print"}:{action:"data",sheet:name});
+    SIG[name]=JSON.stringify(j); loaded[name]=1;
+    if(name==="print") drawPrint(j); else { DATA[name]=j; render(name); }
+  }catch(e){}
 }
 const AUTO_REFRESH_MS=30000;
 setInterval(()=>{ if(document.hidden||document.querySelector(".modal.show")) return; refreshAll(false); },AUTO_REFRESH_MS);
