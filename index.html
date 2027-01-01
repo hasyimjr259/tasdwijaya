@@ -60,6 +60,9 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 .box{background:#fff;border-radius:18px;width:100%;max-width:460px;padding:20px;max-height:92vh;overflow:auto}
 .box h3{margin:0 0 12px;color:var(--biru)}
 .box label{display:block;font-size:13px;font-weight:600;margin:10px 0 3px}
+.box.wide{max-width:720px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+@media(max-width:600px){.cols{grid-template-columns:1fr}}
 .box label.ket{font-size:15px;font-weight:400;margin:12px 0 6px}
 .box #wRefund label{font-size:15px;margin-top:14px}
 .seg{display:flex;gap:12px}
@@ -140,20 +143,26 @@ footer{text-align:center;padding:12px;font-size:13px;color:#334155;background:#d
 <footer>Copyright © 2026 Developed By : Hasyim.jr259@gmail.com</footer>
 
 <!-- Modal Tabungan -->
-<div class="modal" id="mTab"><div class="box">
+<div class="modal" id="mTab"><div class="box wide">
   <h3 id="mTabTitle">Tambah Tabungan Baru</h3>
   <div id="editInfo" style="display:none;font-size:15px;font-weight:600;color:#475569;margin-bottom:4px"></div>
   <form id="fTab" autocomplete="off">
-    <label>No Tabungan</label><input name="notabungan" type="text" required>
-    <label>Nama</label><input name="nama" type="text" required>
-    <label>Tgl Mulai</label><input name="tglmulai" type="date" required>
-    <label>Jangka Waktu</label>
-    <select name="jangkawaktu" required><option value="">-- pilih --</option>
-      <option>1 Tahun</option><option>2 Tahun</option><option>3 Tahun</option><option>4 Tahun</option><option>5 Tahun</option></select>
-    <label>Akhir Angsuran</label><input name="akhirangsuran" type="date" required>
-    <label>Tgl Pencairan</label><input name="tglpencairan" type="date" required>
-    <label>Angsuran Perbulan</label><input name="angsuranperbulan" type="number" min="0" step="any" required>
-    <label>Nominal Yang Diterima</label><input name="nominalyangditerima" type="number" min="0" step="any">
+    <div class="cols" id="addCols">
+      <div class="col">
+        <label>No Tabungan</label><input name="notabungan" type="text" required>
+        <label>Nama</label><input name="nama" type="text" required>
+        <label>Tgl Mulai</label><input name="tglmulai" type="date" required>
+        <label>Jangka Waktu</label>
+        <select name="jangkawaktu" required><option value="">-- pilih --</option>
+          <option>1 Tahun</option><option>2 Tahun</option><option>3 Tahun</option><option>4 Tahun</option><option>5 Tahun</option></select>
+      </div>
+      <div class="col">
+        <label>Akhir Angsuran</label><input name="akhirangsuran" type="date" required>
+        <label>Tgl Pencairan</label><input name="tglpencairan" type="date" required>
+        <label>Angsuran Perbulan</label><input name="angsuranperbulan" type="number" min="0" step="any" required>
+        <label>Nominal Yang Diterima</label><input name="nominalyangditerima" type="number" min="0" step="any">
+      </div>
+    </div>
     <div id="wKet" style="display:none"><label class="ket">Pilih Keterangan</label>
       <div class="seg"><button type="button" data-k="Pencairan" class="on">Pencairan</button><button type="button" data-k="Refund">Refund</button></div></div>
     <div id="wRefund" style="display:none"><label>Tgl Refund</label><input name="tglrefund" type="date"></div>
@@ -365,6 +374,8 @@ function setEditMode(on){
   });
   $("#editInfo").style.display=on?"block":"none";
   $("#wKet").style.display=on?"block":"none";
+  $("#addCols").style.display=on?"none":"";            // mode Close: kolom isian Tambah disembunyikan
+  $("#mTab .box").classList.toggle("wide",!on);        // Tambah = 2 kolom (lebar), Close = 1 kolom
   setKet("Pencairan");
 }
 let ket="Pencairan";
